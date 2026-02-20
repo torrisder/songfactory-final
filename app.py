@@ -16,13 +16,16 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 SUNO_API_KEY = os.getenv("SUNO_API_KEY")
 
 WEBHOOK_PATH = "/telegram-webhook"
-BASE_WEBHOOK_URL = "https://songfactory-final.onrender.com"
+BASE_WEBHOOK_URL = "https://songfactory-final.onrender.com"  # без слеша в конце
 
 bot = Bot(token=TELEGRAM_TOKEN)
 dp = Dispatcher()
 client = OpenAI(api_key=OPENAI_API_KEY)
 
+# user_id -> данные выбора
 user_data = {}
+
+# task_id -> user_id
 task_user_map = {}
 
 # ==========================
@@ -129,29 +132,29 @@ async def generate_song(message: types.Message):
     await message.answer("✍️ Пишу текст...")
 
     try:
-        # GPT
+        # 1️⃣ GPT
         gpt_response = client.chat.completions.create(
             model="gpt-4.1",
             temperature=0.85,
+            max_tokens=1200,
             messages=[
-                {"role": "system", "content": "Ты профессиональный автор песен. Пиши живо и с рифмой."},
+                {"role": "system", "content": "Ты профессиональный автор песен. Пиши живо, образно, с рифмой."},
                 {"role": "user", "content": f"""
 Напиши {genre} песню в стиле {style}.
 Структура: Куплет – Припев – Куплет – Припев – Куплет – Финальный припев.
+Без пояснений. Только текст песни.
 
 Описание:
 {description}
-
-Только текст песни.
 """}
             ]
         )
 
         lyrics = gpt_response.choices[0].message.content.strip()
 
-        await message.answer("🎶 Отправляю в студию...")
+        await message.answer("🎶 Отправляю в Suno...")
 
-        # SUNO
+        # 2️⃣ SUNO
         create_response = requests.post(
             "https://api.sunoapi.org/api/v1/generate",
             headers={
@@ -170,9 +173,10 @@ async def generate_song(message: types.Message):
         )
 
         create_data = create_response.json()
+        print("SUNO CREATE:", create_data)
 
         if create_data.get("code") != 200:
-            await message.answer("Ошибка Suno 😢")
+            await message.answer(f"❌ Ошибка Suno:\n{create_data}")
             return
 
         task_id = create_data["data"]["taskId"]
@@ -181,7 +185,7 @@ async def generate_song(message: types.Message):
         await message.answer("⏳ Музыка генерируется...")
 
     except Exception as e:
-        print("Error:", e)
+        print("GENERATION ERROR:", e)
         await message.answer("Произошла ошибка генерации 😢")
 
 # ==========================
@@ -189,20 +193,25 @@ async def generate_song(message: types.Message):
 # ==========================
 async def suno_callback(request):
     data = await request.json()
+    print("SUNO CALLBACK:", data)
 
     try:
+        task_id = data.get("data", {}).get("taskId")
         records = data.get("data", {}).get("response", [])
+
         if records:
             audio_url = records[0].get("audioUrl")
-            task_id = records[0].get("taskId")
-
             user_id = task_user_map.get(task_id)
+
+            print("Task:", task_id)
+            print("User:", user_id)
+            print("Audio:", audio_url)
 
             if user_id and audio_url:
                 await bot.send_audio(user_id, audio_url)
 
     except Exception as e:
-        print("Callback error:", e)
+        print("CALLBACK ERROR:", e)
 
     return web.Response(text="OK")
 
