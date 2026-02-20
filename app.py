@@ -16,7 +16,7 @@ SUNO_API_KEY = os.getenv("SUNO_API_KEY")
 
 WEBHOOK_PATH = "/telegram-webhook"
 WEBHOOK_SECRET = "supersecret"
-BASE_WEBHOOK_URL = "https://ТВОЙ_RENDER_URL"
+BASE_WEBHOOK_URL = "https://songfactory-final.onrender.com/"
 
 bot = Bot(token=TELEGRAM_TOKEN)
 dp = Dispatcher()
