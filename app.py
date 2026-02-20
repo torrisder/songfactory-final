@@ -196,18 +196,23 @@ async def suno_callback(request):
     print("SUNO CALLBACK:", data)
 
     try:
-        task_id = data.get("data", {}).get("taskId")
-        records = data.get("data", {}).get("response", [])
+        suno_data = data.get("data", {})
+        task_id = suno_data.get("task_id")
+        records = suno_data.get("data", [])
 
-        if records:
-            audio_url = records[0].get("audioUrl")
-            user_id = task_user_map.get(task_id)
+        if not records:
+            return web.Response(text="OK")
 
-            print("Task:", task_id)
-            print("User:", user_id)
-            print("Audio:", audio_url)
+        user_id = task_user_map.get(task_id)
 
-            if user_id and audio_url:
+        if not user_id:
+            print("User not found for task:", task_id)
+            return web.Response(text="OK")
+
+        # Suno часто возвращает 2 версии трека
+        for record in records:
+            audio_url = record.get("audio_url")
+            if audio_url:
                 await bot.send_audio(user_id, audio_url)
 
     except Exception as e:
